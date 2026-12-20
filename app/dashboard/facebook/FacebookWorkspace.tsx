@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { buildAssessment, buildPlan, recommendNext } from "@/lib/recovery/engine";
 import { generateAppeal, type AppealScenario } from "@/lib/recovery/appeals";
 import type { RecoveryFacts, InaccessibleBand, ProfileOutcome, Language } from "@/lib/recovery/types";
@@ -81,6 +82,9 @@ export default function FacebookWorkspace() {
   const set = <K extends keyof RecoveryFacts>(k: K, v: RecoveryFacts[K]) =>
     setFacts((f) => ({ ...f, [k]: v }));
 
+  const router = useRouter();
+  const [saving, setSaving] = useState(false);
+  const [saveMsg, setSaveMsg] = useState("");
   const [done, setDone] = useState<number[]>([]);
   const [lang, setLang] = useState<Language>("EN");
   const [scenario, setScenario] = useState<AppealScenario>("unfamiliar_recovery_email");
@@ -109,6 +113,32 @@ export default function FacebookWorkspace() {
 
   const toggleDone = (n: number) =>
     setDone((d) => (d.includes(n) ? d.filter((x) => x !== n) : [...d, n]));
+
+  const saveCase = async () => {
+    setSaving(true);
+    setSaveMsg("");
+    try {
+      const res = await fetch("/api/cases", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ facts }),
+      });
+      if (res.status === 401) {
+        router.push("/login");
+        return;
+      }
+      const data = await res.json();
+      if (!res.ok) {
+        setSaveMsg(data.error ?? "Could not save case");
+        return;
+      }
+      router.push(`/dashboard/cases/${data.id}`);
+    } catch {
+      setSaveMsg("Network error — please try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const copyAppeal = async () => {
     await navigator.clipboard.writeText(`${appeal.subject}\n\n${appeal.body}`);
@@ -236,7 +266,13 @@ export default function FacebookWorkspace() {
 
       {/* Plan */}
       <section className="card p-6">
-        <h2 className="font-semibold text-gold-300 mb-1">Your personalised recovery plan</h2>
+        <div className="flex items-center justify-between mb-1">
+          <h2 className="font-semibold text-gold-300">Your personalised recovery plan</h2>
+          <button onClick={saveCase} disabled={saving} className="btn-gold px-4 py-2 text-sm">
+            {saving ? "Saving…" : "Save as case"}
+          </button>
+        </div>
+        {saveMsg && <p className="text-danger text-sm mb-2">{saveMsg}</p>}
         {next ? (
           <p className="text-sm text-ink-dim mb-4">Recommended next action: <strong className="text-gold-300">Step {next.stepNumber} — {next.action}</strong></p>
         ) : (

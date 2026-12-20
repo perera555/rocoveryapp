@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import Protected from "@/components/Protected";
 import SettingsActions from "./SettingsActions";
 import type { SessionUser } from "@/lib/auth/session";
@@ -17,6 +18,12 @@ function Details({ user }: { user: SessionUser }) {
           <div className="flex justify-between"><dt className="text-ink-dim">Role</dt><dd>{user.role}</dd></div>
         </dl>
       </div>
+      {user.role === "ADMIN" && (
+        <Link href="/dashboard/admin" className="card p-5 block no-underline hover:border-[var(--gold-500)]">
+          <span className="font-semibold text-gold-300">Admin Dashboard →</span>
+          <p className="text-ink-dim text-sm mt-1">System overview, users, audit logs.</p>
+        </Link>
+      )}
       <SettingsActions />
     </div>
   );

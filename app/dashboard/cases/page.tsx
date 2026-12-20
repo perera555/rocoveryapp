@@ -36,7 +36,7 @@ async function CaseList({ userId }: { userId: string }) {
   return (
     <div className="space-y-3">
       {cases.map((c) => (
-        <div key={c.id} className="card p-4 flex items-center justify-between">
+        <Link key={c.id} href={`/dashboard/cases/${c.id}`} className="card p-4 flex items-center justify-between no-underline hover:border-[var(--gold-500)]">
           <div>
             <div className="font-medium text-ink">{c.title}</div>
             <div className="text-ink-dim text-sm">
@@ -44,7 +44,7 @@ async function CaseList({ userId }: { userId: string }) {
             </div>
           </div>
           <span className="badge badge-reported">{STATUS_LABEL[c.status] ?? c.status}</span>
-        </div>
+        </Link>
       ))}
     </div>
   );

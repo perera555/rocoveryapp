@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { buildAssessment, buildPlan, recommendNext } from "@/lib/recovery/engine";
 import { PLATFORMS } from "@/lib/recovery/links";
 import type { RecoveryFacts, InaccessibleBand, ProfileOutcome } from "@/lib/recovery/types";
@@ -56,9 +57,12 @@ export default function InvestigateWorkspace() {
     profileOutcome: "NOT_CHECKED",
     alternativeVerificationAvailable: false,
   });
+  const router = useRouter();
   const [submitted, setSubmitted] = useState(false);
   const [emailError, setEmailError] = useState("");
   const [done, setDone] = useState<number[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [saveMsg, setSaveMsg] = useState("");
 
   const set = <K extends keyof RecoveryFacts>(k: K, v: RecoveryFacts[K]) => setFacts((f) => ({ ...f, [k]: v }));
 
@@ -73,6 +77,32 @@ export default function InvestigateWorkspace() {
     }
     setEmailError("");
     setSubmitted(true);
+  };
+
+  const saveCase = async () => {
+    setSaving(true);
+    setSaveMsg("");
+    try {
+      const res = await fetch("/api/cases", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ facts }),
+      });
+      if (res.status === 401) {
+        router.push("/login");
+        return;
+      }
+      const data = await res.json();
+      if (!res.ok) {
+        setSaveMsg(data.error ?? "Could not save case");
+        return;
+      }
+      router.push(`/dashboard/cases/${data.id}`);
+    } catch {
+      setSaveMsg("Network error — please try again.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   if (facts.platform === "facebook") {
@@ -145,7 +175,13 @@ export default function InvestigateWorkspace() {
           </section>
 
           <section className="card p-6">
-            <h2 className="font-semibold text-gold-300 mb-1">Recovery plan</h2>
+            <div className="flex items-center justify-between mb-1">
+              <h2 className="font-semibold text-gold-300">Recovery plan</h2>
+              <button onClick={saveCase} disabled={saving} className="btn-gold px-4 py-2 text-sm">
+                {saving ? "Saving…" : "Save as case"}
+              </button>
+            </div>
+            {saveMsg && <p className="text-danger text-sm mb-2">{saveMsg}</p>}
             {next && <p className="text-sm text-ink-dim mb-4">Next: <strong className="text-gold-300">Step {next.stepNumber} — {next.action}</strong></p>}
             <ol className="space-y-3">
               {plan.steps.map((s) => (

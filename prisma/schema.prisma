@@ -1,0 +1,497 @@
+// ACCOUNTRESCUE AI — Prisma schema (PostgreSQL / Neon)
+// Stack is fixed: PostgreSQL via Prisma. No MongoDB/Mongoose.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- Enums ----------
+
+enum Role {
+  USER
+  ADMIN
+  SUPPORT
+}
+
+enum Plan {
+  FREE
+  BASIC
+  PREMIUM
+  BUSINESS
+}
+
+enum CaseStatus {
+  DRAFT
+  INVESTIGATION
+  READY_FOR_RECOVERY
+  SUBMITTED_BY_USER
+  AWAITING_RESPONSE
+  VERIFICATION_REQUIRED
+  RECOVERED
+  UNSUCCESSFUL
+  CLOSED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum StepStatus {
+  PENDING
+  IN_PROGRESS
+  DONE
+  SKIPPED
+  BLOCKED
+}
+
+enum EvidenceClass {
+  VERIFIED
+  USER_REPORTED
+  UNKNOWN
+}
+
+enum ProfileOutcome {
+  FOUND
+  NOT_FOUND
+  NOT_CHECKED
+  MULTIPLE_POSSIBLE
+}
+
+enum IncidentType {
+  PASSWORD_CHANGED
+  RECOVERY_EMAIL_CHANGED
+  PHONE_CHANGED
+  UNKNOWN_RECOVERY_EMAIL
+  CODES_TO_OTHER_EMAIL
+  DISABLED
+  LOCKED
+  HISTORICAL_INACCESSIBLE
+  STOLEN
+  OTHER
+}
+
+enum Language {
+  EN
+  SI
+  TA
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum TicketStatus {
+  OPEN
+  PENDING
+  RESOLVED
+  CLOSED
+}
+
+// ---------- Core ----------
+
+model User {
+  id                 String    @id @default(cuid())
+  email              String    @unique
+  passwordHash       String
+  name               String?
+  role               Role      @default(USER)
+  plan               Plan      @default(FREE)
+  emailVerified      DateTime?
+  language           Language  @default(EN)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  profile            UserProfile?
+  cases              RecoveryCase[]
+  sessions           Session[]
+  verificationTokens VerificationToken[]
+  emailIntegrations  EmailIntegration[]
+  notifications      Notification[]
+  subscription       Subscription?
+  payments           Payment[]
+  tickets            SupportTicket[]
+  scamReports        ScamReport[]
+  auditLogs          AuditLog[]
+  appeals            AppealLetter[]
+  securityReports    SecurityReport[]
+
+  @@index([role])
+  @@index([plan])
+}
+
+model UserProfile {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName    String?
+  country     String?
+  phone       String?
+  avatarDesc  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  ip        String?
+  userAgent String?
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  purpose   String   // "email_verify" | "password_reset"
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([userId, purpose])
+}
+
+// ---------- Platform / content ----------
+
+model Platform {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  category    String?
+  hackedUrl   String?
+  recoverUrl  String?
+  identifyUrl String?
+  notes       String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  guides      RecoveryGuide[]
+  scenarios   RecoveryScenario[]
+  cases       RecoveryCase[]
+}
+
+model RecoveryGuide {
+  id         String   @id @default(cuid())
+  platformId String
+  platform   Platform @relation(fields: [platformId], references: [id], onDelete: Cascade)
+  language   Language @default(EN)
+  title      String
+  body       String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([platformId, language])
+}
+
+model RecoveryScenario {
+  id         String       @id @default(cuid())
+  platformId String
+  platform   Platform     @relation(fields: [platformId], references: [id], onDelete: Cascade)
+  key        String
+  incident   IncidentType
+  title      String
+  summary    String
+  createdAt  DateTime     @default(now())
+
+  @@unique([platformId, key])
+}
+
+// ---------- Cases ----------
+
+model RecoveryCase {
+  id            String       @id @default(cuid())
+  caseNumber    String       @unique
+  userId        String
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platformId    String?
+  platform      Platform?    @relation(fields: [platformId], references: [id])
+  incidentType  IncidentType @default(OTHER)
+  title         String
+  priority      Priority     @default(MEDIUM)
+  status        CaseStatus   @default(DRAFT)
+  dateReported  DateTime     @default(now())
+  outcome       String?
+  notes         String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  facebookCase  FacebookRecoveryCase?
+  investigation AccountInvestigation?
+  assessment    RecoveryAssessment?
+  plan          RecoveryPlan?
+  timeline      RecoveryTimeline[]
+  evidence      EvidenceFile[]
+  emailEvidence EmailEvidence[]
+  appeals       AppealLetter[]
+  profileInv    ProfileInvestigation?
+
+  @@index([userId])
+  @@index([status])
+}
+
+model FacebookRecoveryCase {
+  id                  String    @id @default(cuid())
+  caseId              String    @unique
+  case                RecoveryCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  originalEmail       String?
+  maskedRecoveryEmail String?   // the unfamiliar masked email FB displays
+  recoveryEmailMismatch Boolean @default(false)
+  passwordChanged     Boolean   @default(false)
+  phoneChanged        Boolean   @default(false)
+  twoFactorEnabled    Boolean   @default(false)
+  originalEmailAccess Boolean   @default(true)
+  inaccessibleBand    String?   // "<30d" | "1-6m" | "6-12m" | "1-3y" | "3-5y" | ">5y"
+  priorAttemptsFailed Boolean   @default(false)
+  notificationsFound  Boolean   @default(false)
+  discoveredAt        DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+}
+
+model AccountInvestigation {
+  id               String   @id @default(cuid())
+  caseId           String   @unique
+  case             RecoveryCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  originalEmail    String?
+  whatHappened     String?
+  emailStillLinked EvidenceClass @default(UNKNOWN)
+  accountDisabled  EvidenceClass @default(UNKNOWN)
+  accountDeleted   EvidenceClass @default(UNKNOWN)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model EmailEvidence {
+  id          String        @id @default(cuid())
+  caseId      String
+  case        RecoveryCase  @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  source      String        // "facebookmail.com" etc.
+  kind        String        // password_changed | email_changed | security_alert | new_login | account_recovery
+  subject     String?
+  occurredAt  DateTime?
+  classification EvidenceClass @default(USER_REPORTED)
+  notes       String?
+  createdAt   DateTime      @default(now())
+
+  @@index([caseId])
+}
+
+model ProfileInvestigation {
+  id            String         @id @default(cuid())
+  caseId        String         @unique
+  case          RecoveryCase   @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  fullName      String?
+  username      String?
+  profileUrl    String?
+  mobile        String?
+  pictureDesc   String?
+  creationYear  Int?
+  lastLogin     DateTime?
+  accessLostAt  DateTime?
+  outcome       ProfileOutcome @default(NOT_CHECKED)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model RecoveryAssessment {
+  id          String   @id @default(cuid())
+  caseId      String   @unique
+  case        RecoveryCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  severity    String
+  likelihood  String
+  summary     String
+  factors     Json
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model RecoveryPlan {
+  id         String         @id @default(cuid())
+  caseId     String         @unique
+  case       RecoveryCase   @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  generatedFor String
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+  steps      RecoveryStep[]
+}
+
+model RecoveryStep {
+  id           String     @id @default(cuid())
+  planId       String
+  plan         RecoveryPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  stepNumber   Int
+  action       String
+  instructions String
+  reason       String
+  officialUrl  String?
+  status       StepStatus @default(PENDING)
+  userNotes    String?
+  evidenceRefs Json?
+
+  @@index([planId])
+  @@unique([planId, stepNumber])
+}
+
+model RecoveryTimeline {
+  id        String   @id @default(cuid())
+  caseId    String
+  case      RecoveryCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  event     String
+  detail    String?
+  createdAt DateTime @default(now())
+
+  @@index([caseId])
+}
+
+model EvidenceFile {
+  id          String   @id @default(cuid())
+  caseId      String
+  case        RecoveryCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  fileName    String
+  mimeType    String
+  sizeBytes   Int
+  storageKey  String   // private storage reference
+  iv          String?  // encryption IV
+  retainUntil DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([caseId])
+}
+
+model AppealLetter {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  caseId     String?
+  case       RecoveryCase? @relation(fields: [caseId], references: [id], onDelete: SetNull)
+  language   Language @default(EN)
+  scenario   String
+  subject    String
+  body       String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model SecurityReport {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  body      String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model EmailIntegration {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider    String   // "google" | "microsoft"
+  accountEmail String?
+  scopes      String?
+  // NOTE: tokens are stored encrypted at rest; never store passwords/OTPs.
+  accessTokenEnc  String?
+  refreshTokenEnc String?
+  expiresAt   DateTime?
+  consentAt   DateTime?
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, provider])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  body      String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, read])
+}
+
+model Subscription {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan      Plan     @default(FREE)
+  active    Boolean  @default(true)
+  provider  String?  // "stripe" placeholder
+  externalId String?
+  startedAt DateTime @default(now())
+  renewsAt  DateTime?
+}
+
+model Payment {
+  id        String        @id @default(cuid())
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount    Int           // minor units
+  currency  String        @default("USD")
+  status    PaymentStatus @default(PENDING)
+  provider  String?
+  externalId String?
+  createdAt DateTime       @default(now())
+
+  @@index([userId])
+}
+
+model SupportTicket {
+  id        String       @id @default(cuid())
+  userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject   String
+  body      String
+  status    TicketStatus @default(OPEN)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@index([userId, status])
+}
+
+model ScamReport {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  description String
+  channel     String?  // where the scam was encountered
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  entity    String?
+  entityId  String?
+  meta      Json?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([action])
+}

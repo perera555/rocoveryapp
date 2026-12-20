@@ -1,26 +1,100 @@
 @import "tailwindcss";
 
+/* ACCOUNTRESCUE AI — dark navy-blue & gold cybersecurity theme */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --navy-950: #060b18;
+  --navy-900: #0a1228;
+  --navy-850: #0e1832;
+  --navy-800: #122043;
+  --navy-700: #1b2d5c;
+  --navy-600: #26407e;
+  --gold-500: #d4af37;
+  --gold-400: #e5c76b;
+  --gold-300: #f0d98a;
+  --ink: #e8eefc;
+  --ink-dim: #9fb0d4;
+  --line: rgba(212, 175, 55, 0.18);
+  --ok: #3ecf8e;
+  --warn: #f2b84b;
+  --danger: #ff6b6b;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background: var(--navy-950);
+  --color-foreground: var(--ink);
+  --color-navy-950: var(--navy-950);
+  --color-navy-900: var(--navy-900);
+  --color-navy-850: var(--navy-850);
+  --color-navy-800: var(--navy-800);
+  --color-navy-700: var(--navy-700);
+  --color-navy-600: var(--navy-600);
+  --color-gold-500: var(--gold-500);
+  --color-gold-400: var(--gold-400);
+  --color-gold-300: var(--gold-300);
+  --color-ink: var(--ink);
+  --color-ink-dim: var(--ink-dim);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-danger: var(--danger);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html, body {
+  background:
+    radial-gradient(1200px 600px at 100% -10%, rgba(38, 64, 126, 0.35), transparent 60%),
+    radial-gradient(900px 500px at -10% 10%, rgba(212, 175, 55, 0.08), transparent 55%),
+    var(--navy-950);
+  color: var(--ink);
+  min-height: 100%;
+  font-family: var(--font-sans);
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.card {
+  background: linear-gradient(180deg, var(--navy-850), var(--navy-900));
+  border: 1px solid var(--line);
+  border-radius: 16px;
 }
+
+.gold-text {
+  background: linear-gradient(90deg, var(--gold-300), var(--gold-500));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.btn-gold {
+  background: linear-gradient(90deg, var(--gold-400), var(--gold-500));
+  color: #1a1405;
+  font-weight: 600;
+  border-radius: 10px;
+  transition: filter .15s ease, transform .05s ease;
+}
+.btn-gold:hover { filter: brightness(1.08); }
+.btn-gold:active { transform: translateY(1px); }
+.btn-gold:disabled { opacity: .5; cursor: not-allowed; }
+
+.btn-ghost {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  transition: background .15s ease;
+}
+.btn-ghost:hover { background: rgba(212,175,55,0.08); }
+
+.input {
+  background: var(--navy-950);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  padding: 0.6rem 0.8rem;
+  width: 100%;
+}
+.input:focus { outline: 2px solid var(--gold-500); outline-offset: 1px; }
+
+.badge { border-radius: 999px; font-size: .72rem; padding: .15rem .6rem; font-weight: 600; }
+.badge-verified { background: rgba(62,207,142,.15); color: var(--ok); }
+.badge-reported { background: rgba(242,184,75,.15); color: var(--warn); }
+.badge-unknown  { background: rgba(159,176,212,.15); color: var(--ink-dim); }
+
+a { color: var(--gold-300); }
+::selection { background: rgba(212,175,55,.3); }

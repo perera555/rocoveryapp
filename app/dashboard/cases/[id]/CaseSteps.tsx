@@ -49,14 +49,25 @@ export default function CaseSteps({ steps }: { steps: Step[] }) {
         {steps.map((s) => {
           const done = state[s.id] === "DONE";
           return (
-            <li key={s.id} className={`rounded-xl border p-4 ${done ? "border-ok/40 opacity-70" : "border-[var(--line)]"}`}>
+            <li key={s.id} className={`rounded-xl border p-4 ${done ? "border-ok/40" : "border-[var(--line)]"}`}>
               <div className="flex items-start gap-3">
-                <input type="checkbox" checked={done} disabled={saving === s.id} onChange={() => toggle(s.id)} className="mt-1 accent-[var(--gold-500)]" />
+                <span className={`mt-0.5 flex items-center justify-center w-7 h-7 rounded-full text-sm font-semibold shrink-0 ${done ? "bg-ok text-navy-950" : "bg-navy-700 text-ink-dim"}`}>
+                  {done ? "✓" : s.stepNumber}
+                </span>
                 <div className="flex-1">
-                  <div className="font-medium text-ink">{s.stepNumber}. {s.action}</div>
+                  <div className={`font-medium ${done ? "text-ink-dim line-through" : "text-ink"}`}>{s.action}</div>
                   <p className="text-sm text-ink-dim mt-1">{s.instructions}</p>
                   <p className="text-xs text-ink-dim mt-2"><span className="text-gold-300">Why:</span> {s.reason}</p>
-                  {s.officialUrl && <a href={s.officialUrl} target="_blank" rel="noopener noreferrer" className="text-xs inline-block mt-2">Official link ↗</a>}
+                  <div className="flex items-center gap-3 mt-3">
+                    <button
+                      onClick={() => toggle(s.id)}
+                      disabled={saving === s.id}
+                      className={done ? "btn-ghost px-3 py-1.5 text-xs" : "btn-gold px-3 py-1.5 text-xs"}
+                    >
+                      {saving === s.id ? "Saving…" : done ? "✓ Done — undo" : "Mark as done"}
+                    </button>
+                    {s.officialUrl && <a href={s.officialUrl} target="_blank" rel="noopener noreferrer" className="text-xs">Official link ↗</a>}
+                  </div>
                 </div>
               </div>
             </li>

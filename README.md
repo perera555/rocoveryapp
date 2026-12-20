@@ -1,36 +1,66 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ACCOUNTRESCUE AI — Recover. Protect. Secure.
 
-## Getting Started
+A legitimate account-recovery **assistance** platform. It guides owners through each
+platform's **official** recovery process. It never collects passwords/codes, never
+intercepts verification messages, never accesses accounts you don't control, and never
+bypasses platform authentication. Only the platform can approve a recovery.
 
-First, run the development server:
+Stack: Next.js 16 · React 19 · TypeScript · Tailwind 4 · Prisma 7 · PostgreSQL (Neon) · PWA.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+---
+
+## Features that work with no database
+These run entirely in the browser using the rules engine:
+- **Facebook Recovery workspace** — assessment, personalised plan, EN/SI/TA appeal letters.
+- **Smart Email Investigation** — assessment + plan for any supported platform.
+- **AI Recovery Assistant** — rules-based, multilingual.
+- Platform Directory, Security Centre.
+
+## Features that need a database
+Register/login, **Save as case**, case tracking, progress, reports, vault, admin.
+If you see *"Is the database connected?"* it means these steps aren't done yet:
+
+### 1. Get a PostgreSQL database (free)
+Easiest: create a free project at https://neon.tech and copy the connection string.
+(Or run any local Postgres.)
+
+### 2. Configure `.env`
+Copy `.env.example` to `.env` and set:
+```
+DATABASE_URL="postgresql://USER:PASSWORD@HOST/DB?sslmode=require"
+DIRECT_URL="postgresql://USER:PASSWORD@HOST/DB?sslmode=require"
+SESSION_SECRET="<32+ random chars — run: openssl rand -base64 48>"
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 3. Create the tables and seed platforms
+```
+npm run db:migrate   # applies prisma/migrations
+npm run db:seed      # fills the Platform Directory
+```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### 4. Run it
+```
+npm install
+npm run dev          # http://localhost:3000
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+---
 
-## Learn More
+## Scripts
+| Command | What it does |
+|---|---|
+| `npm run dev` | Start the dev server |
+| `npm run build` | Production build |
+| `npm test` | Recovery-engine test suite (22 tests) |
+| `npm run db:migrate` | Apply migrations (`prisma migrate deploy`) |
+| `npm run db:seed` | Seed the platform directory |
 
-To learn more about Next.js, take a look at the following resources:
+## Deploy (Vercel + Neon)
+Set the same env vars in Vercel, run `npm run db:migrate` against Neon, deploy.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Make yourself an admin
+After registering, in your database set your user's `role` to `ADMIN`
+(`UPDATE "User" SET role='ADMIN' WHERE email='you@example.com';`). Then the Admin
+Dashboard link appears in Settings.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+See `PROGRESS.md` for the full completed/remaining breakdown.

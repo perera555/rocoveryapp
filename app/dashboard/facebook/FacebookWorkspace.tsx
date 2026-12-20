@@ -127,14 +127,17 @@ export default function FacebookWorkspace() {
         router.push("/login");
         return;
       }
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setSaveMsg(data.error ?? "Could not save case");
+        setSaveMsg(
+          data?.error ??
+            `Could not save (server error ${res.status}). Is the database connected? See README.`
+        );
         return;
       }
       router.push(`/dashboard/cases/${data.id}`);
     } catch {
-      setSaveMsg("Network error — please try again.");
+      setSaveMsg("Could not reach the server. Check that the app and database are running.");
     } finally {
       setSaving(false);
     }

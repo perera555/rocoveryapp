@@ -21,14 +21,14 @@ export default function LoginForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(data.error ?? "Login failed");
+        setError(data?.error ?? `Server error (${res.status}). Is the database connected?`);
         return;
       }
       router.push("/dashboard");
     } catch {
-      setError("Network error — please try again.");
+      setError("Could not reach the server. Check that the app and database are running.");
     } finally {
       setLoading(false);
     }

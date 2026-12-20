@@ -10,10 +10,13 @@ try {
 // Prisma 7 configuration. Connection URLs live here (not in schema.prisma).
 // Used by migration/introspection commands. The app itself connects through
 // a driver adapter (see lib/db.ts).
+// `prisma generate` must not fail when DATABASE_URL is absent (e.g. during a
+// fresh Vercel build before env vars resolve) — generation never connects.
+// Migrate/deploy commands still use the real URL from the environment.
 export default defineConfig({
   schema: "prisma/schema.prisma",
   datasource: {
-    url: env("DATABASE_URL"),
+    url: process.env.DATABASE_URL || "postgresql://placeholder:placeholder@localhost:5432/placeholder",
   },
   migrations: {
     path: "prisma/migrations",
